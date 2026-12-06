@@ -11,7 +11,7 @@ package main
 // Stremio id (streamID: the tt id, else tmdb:<id>):
 //   - movies.json: TMDB, IMDb's rating and Wikidata's facts (catalog.go, catalogsources.go), plus
 //     today's tags, the rows the movie is in and whether corrections.json sets its tags.
-//   - streams.json: the PC's stream check (what AIOStreams offers; matched by "id").
+//   - streams.json: the PC's stream check (what the Sorter offers; matched by "id").
 //   - plays.jsonl: Playback report's records of plays (copied from the PC after each record).
 //   - links.jsonl: Playback link tests' tries of single links (copied after each run).
 //
@@ -118,7 +118,7 @@ type recPlay struct {
 	Rebuffers   int      `json:"rebuffers,omitempty"`
 	Errors      int      `json:"errors,omitempty"`
 	FailedTries int      `json:"failedTries,omitempty"` // plays just before it that never started
-	Rank        int      `json:"rank,omitempty"`        // its place in AIOStreams' list
+	Rank        int      `json:"rank,omitempty"`        // its place in the Sorter's list
 	File        string   `json:"file,omitempty"`
 	GB          float64  `json:"gb,omitempty"`
 	Host        string   `json:"host,omitempty"` // TorBox server
