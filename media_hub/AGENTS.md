@@ -1,7 +1,7 @@
-# Media Hub (`hub/`)
+# Media Hub (`media_hub/`)
 
-Read `hub/hub.md` first (every file, endpoint and setting), then `docs/ROADMAP.md`. `hub/README.md` is
-what someone installing the add-on reads: keep it true when the options or endpoints change.
+Read `hub.md` first (every file, endpoint and setting). The repo's `README.md` is what someone
+installing the hub reads: keep it true when the options or endpoints change.
 
 Things a newcomer trips on:
 

@@ -1,22 +1,22 @@
 # Media Hub
 
-A Home Assistant add-on that serves the Media Hub apps on your own network: live TV from an antenna,
+A small self-hosted server (Rust, in Docker) that serves the Media Hub apps on your own network: live TV from an antenna,
 and a music library, with no cloud account in between. The apps are the
 [TV app and the Music app](https://github.com/ExpertLizard56/app-updates), which install and update
-themselves from the hub. This add-on's source is
+themselves from the hub. Its source is
 [github.com/ExpertLizard56/media-hub](https://github.com/ExpertLizard56/media-hub).
 
 ## What it does
 
 - **Pairs an app with an install code.** No hub is built into the apps: each device you own is paired
-  with yours. The add-on's page shows an address and an install code; the app's "Connect to a Media
+  with yours. The hub's page shows an address and an install code; the app's "Connect to a Media
   Hub" takes both. Each app that pairs gets a key of its own, which can be blocked or removed on its
   own, and learns the hub's address on the internet if you set one.
 - **Hands out and updates the apps.** The newest TV app can be installed from the hub's address (so a
   new box, stick or phone needs no downloader), and a paired app checks the hub for a newer version and
   updates itself.
 - **Keeps the apps' logs.** Each device sends its event log (start-ups, playback health, network,
-  crashes, and so on) to the hub, kept for 30 days per device and downloadable whole from the add-on's
+  crashes, and so on) to the hub, kept for 30 days per device and downloadable whole from the hub's
   page. The hub's own log (tuners, signal, music, connections) sits beside it.
 - **Relays antenna channels.** With an HDHomeRun tuner on your network, the hub hands its lineup and
   guide to the TV app and passes the channels through, one tuner shared by everyone watching the same
@@ -32,35 +32,45 @@ your keys. The keys stay on the hub and are never sent to an app.
 
 ## Installing
 
-[![Open your Home Assistant instance and show the add app repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FExpertLizard56%2Fmedia-hub)
+The hub runs in Docker on any 64-bit Linux machine on your home network (a Raspberry Pi is plenty).
 
-1. Home Assistant, **Settings → Add-ons → Add-on Store**.
-2. The three dots at the top right → **Repositories**: add
-   `https://github.com/ExpertLizard56/media-hub` and close.
-3. **Media Hub** now appears in the store (under the new repository); install it. It runs on a
-   Raspberry Pi or any 64-bit ARM or x86-64 Home Assistant machine.
-4. **Start** it: it listens on port 8765, speaks both plain HTTP and its own TLS on that port, and
-   needs the host network so it can find the HDHomeRun by broadcast.
-5. **Configuration**: fill in the options below (all are optional), save, and restart the add-on.
-6. Open the add-on's page (**Open web UI**, or **Media Hub** in the sidebar). It shows the address to
-   give a device and the install code; in the app, choose "Connect to a Media Hub" and enter both.
+1. Build the binary from `media_hub/`: `cargo build --release` on the machine itself, or from another
+   computer `cargo zigbuild --release --target aarch64-unknown-linux-musl` (a Pi) or
+   `x86_64-unknown-linux-musl` (a PC).
+2. Put the binary (named `media-hub`) beside `media_hub/Dockerfile` and build the image:
+   `docker build -t media-hub .`
+3. Run it on the host network (antenna discovery is a broadcast) with three folders:
 
-The apps themselves are published at
-[github.com/ExpertLizard56/app-updates](https://github.com/ExpertLizard56/app-updates): install one on
-the device first, or open the hub's address on it (`http://homeassistant.local:8765/`) once an app
-version has been put in `/share/media-hub/updates`.
+   ```yaml
+   services:
+     media-hub:
+       image: media-hub
+       network_mode: host            # port 8765, and https_port if you set one
+       restart: unless-stopped
+       environment:
+         TZ: America/New_York        # your time zone
+         NTFY_URL: ""                # optional: an ntfy topic's URL for phone notices
+       volumes:
+         - ./share:/share            # the hub's files, in share/media-hub
+         - ./ssl:/ssl:ro             # only for https_port
+         - ./data:/data              # options.json
+   ```
+
+4. Write your settings in `data/options.json` (all optional, see below), for example
+   `{"remote_address": "", "hdhomerun": ""}`, and start it.
+5. Open `http://<the machine>:8765/admin/` through a reverse proxy that signs you in (see "The hub's
+   page" below). It shows the address to type into the apps and an install code.
 
 ## Options
 
-Set in Home Assistant under **Settings → Add-ons → Media Hub → Configuration**; they're read when the
-add-on starts, so restart it after a change.
+In `options.json` (the `/data` folder); they're read when the hub starts, so restart it after a change.
 
 | Option | What |
 | --- | --- |
 | `hdhomerun` | The HDHomeRun's address on your network (an IP or a name). Empty finds it automatically with SiliconDust's discovery broadcast, which is what most people want. |
 | `remote_address` | The address apps should use when they're away from home, as `name:port` (the name your router's dynamic DNS keeps pointed at your internet address, with the port you forward to the hub). Empty means the hub is used at home only. |
 | `https_port` | Optional. A second port that serves the same hub over HTTPS, for a certificate from a real certificate authority (for a reverse proxy, or a browser that needs a certificate it trusts). `0` turns it off. It needs `https_domain` as well. |
-| `https_domain` | Optional. The folder of the HTTPS certificate in Home Assistant's `/ssl`: the hub uses `/ssl/<https_domain>/fullchain.pem` and `privkey.pem`. Needed with `https_port`. A certificate another add-on renews is used within a minute, without restarting the hub. |
+| `https_domain` | Optional. The folder of the HTTPS certificate in `/ssl`: the hub uses `/ssl/<https_domain>/fullchain.pem` and `privkey.pem`. Needed with `https_port`. A renewed certificate is used within a minute, without restarting the hub. |
 | `tmdb_api_key` | Optional. A TMDB API key (or read access token) for the movie catalog: rows of movies refreshed daily, which a home-network-only Stremio add-on at `/stremio/manifest.json` shows for testing. Empty turns it off. |
 | `torbox_api_key` | Optional. Your TorBox API key (TorBox, Settings, API), for getting albums: TorBox does the Usenet downloading. |
 | `nzbgeek_api_key` | Optional. Your NZBgeek API key (your profile there), which searches Usenet for the albums. |
@@ -68,10 +78,10 @@ add-on starts, so restart it after a change.
 Both keys are needed for album fetching, and both stay on the hub: the apps never see them, and they're
 taken out of anything logged or shown.
 
-Phone notices are also left in Home Assistant's own notifications. To stop the phone alerts for a
-while, put the time to start again in `/share/phone-quiet-until.txt` as an ISO time with its zone
-(`2026-11-16T12:00:00-05:00`): Home Assistant's notification still appears, but no phone is notified
-until then. A missing file, bad text, or a time without a zone means phones aren't quiet.
+Phone notices (the home's internet address changed, and so on) go to ntfy when `NTFY_URL` is set. To
+stop them for a while, put the time to start again in `/share/phone-quiet-until.txt` as an ISO time with
+its zone (`2026-11-16T12:00:00-05:00`). A missing file, bad text, or a time without a zone means phones
+aren't quiet.
 
 ## The port, and where the files go
 
@@ -80,24 +90,25 @@ until then. A missing file, bad text, or a time without a zone means phones aren
   `/share/media-hub/tls`). Only what a new device needs to get in is allowed over plain HTTP.
 - **An optional HTTPS port.** With `https_port` and `https_domain` set, the same hub is also served
   over HTTPS on that port, using the certificate in `/ssl/<https_domain>/` (kept up to date by
-  whatever add-on renews it; a new certificate is used within a minute). Port 8765 keeps working as
-  before, and the same access rules apply on both. The add-on uses the host network, so the new port
-  needs nothing else in its configuration.
+  whatever renews it; a new certificate is used within a minute). Port 8765 keeps working as
+  before, and the same access rules apply on both. On the host network the new port needs nothing
+  else.
 - **`/share/media-hub/`** holds everything:
   `music/` (your audio files, the only part you put there), `updates/` (the app versions handed out),
   `diagnostics/` (each device's log and the hub's own), `music-mobile/` and `music-waves/` (made from
   your music, rebuilt if lost), `covers/`, plus `access.json`, `devices.json` and `tls/`.
-- **Back it up.** Home Assistant's backups only include `share` if you tick that folder in the backup
-  settings. Keeping a copy of `tls/` and `access.json` matters most: without them the hub makes new
+- **Back it up.** Keeping a copy of `tls/` and `access.json` matters most: without them the hub makes new
   keys and a new certificate, and every device has to pair again.
 - **Music conversions** (the small copies and waveforms) use ffmpeg at the lowest priority and happen
   once per track, so playing music doesn't keep the machine busy.
 
-## Endpoints, briefly
+## The hub's page, and endpoints
 
-The hub's own page (Home Assistant's ingress) shows the install code, every device with its logs, and
-the hub's log by section. The apps use `/pair/<code>`, `/update/`, `/install`, `/music/...`,
-`/diagnostics`, `/share/...` and the `/antenna/...` relay; `hub.md` in this folder lists them all.
+The hub's page (`/admin/`) shows the install code, every device with its logs, and the hub's log by
+section. It answers only a reverse proxy on the same machine that has signed you in and names you in
+an `X-Remote-User-Id` header (Caddy with a login, for example), so nobody else on the network can open
+it. The apps use `/pair/<code>`, `/update/`, `/install`, `/music/...`, `/diagnostics`, `/share/...`
+and the `/antenna/...` relay; `media_hub/hub.md` lists them all.
 
 ## Licence
 
