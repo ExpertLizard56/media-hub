@@ -139,7 +139,8 @@ where
 pub async fn serve_split(l: tokio::net::TcpListener, router: Router, tls: Option<TlsAcceptor>) {
     loop {
         let (tcp, peer) = match l.accept().await {
-            Ok(x) => x,
+            // An IPv4 caller on the dual-stack socket comes as ::ffff:a.b.c.d: logged and checked as a.b.c.d, like Go.
+            Ok((tcp, peer)) => (tcp, SocketAddr::new(peer.ip().to_canonical(), peer.port())),
             Err(e) => {
                 logf!("listen: {e}");
                 tokio::time::sleep(Duration::from_millis(100)).await;
@@ -180,7 +181,8 @@ async fn peek_byte(tcp: &TcpStream) -> Option<u8> {
 pub async fn serve_tls(l: tokio::net::TcpListener, router: Router, tls: TlsAcceptor) {
     loop {
         let (tcp, peer) = match l.accept().await {
-            Ok(x) => x,
+            // An IPv4 caller on the dual-stack socket comes as ::ffff:a.b.c.d: logged and checked as a.b.c.d, like Go.
+            Ok((tcp, peer)) => (tcp, SocketAddr::new(peer.ip().to_canonical(), peer.port())),
             Err(e) => {
                 logf!("https: {e}");
                 tokio::time::sleep(Duration::from_millis(100)).await;
