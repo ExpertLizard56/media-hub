@@ -1,0 +1,46 @@
+[package]
+name = "media-hub"
+version = "0.31.0"
+edition = "2024"
+publish = false
+description = "Updates and logs for the TV and Music apps, antenna channels, a music library and a movie catalog."
+license = "MIT"
+
+[[bin]]
+name = "media-hub"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8.9"
+base64 = "0.22"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std", "serde"] }
+crc32fast = "1.5"
+flate2 = "1.1"
+futures-util = "0.3"
+hyper-util = { version = "0.1.21", features = ["server-auto", "service", "tokio"] }
+libc = "0.2"
+rand = "0.9"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+quick-xml = "0.37"
+regex = "1.12"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream", "query", "multipart", "form"] }
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha1 = "0.10"
+sha2 = "0.10"
+subtle = "2.6"
+tokio = { version = "1.54", features = ["full"] }
+tokio-rustls = { version = "0.26.6", default-features = false }
+tokio-util = { version = "0.7", features = ["io"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6.11", features = ["fs"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
