@@ -5,34 +5,27 @@ what someone installing the add-on reads: keep it true when the options or endpo
 
 Things a newcomer trips on:
 
-- The add-on's own build compiles the hub and runs its tests (`Dockerfile`): a failing test or a
-  compile error leaves the old version running, and the error is in the add-on's Log in Home Assistant
-  (Settings, Add-ons, Media Hub), not in the deploy script's output. Look there after every deploy.
-- The code is Linux-only (one `syscall` in `memory.go`), so vet it as Linux whatever the machine:
-  `GOOS=linux go vet ./...`. `GOOS=linux go test ./...` builds but can't run off Linux; run the tests
-  on a Linux machine, in Docker, or in the add-on's build.
-- Bump `version` in `config.yaml` for every deploy; the same version is only rebuilt, and the script
-  says "use Update instead of Rebuild" when they differ (harmless).
+- Rust since 0.31.0 (Dec 14; the Go hub is in git history before that). `src/` has one module per area:
+  apps and updates, access and pairing, antenna, music (library, fetch), catalog (the record keeper),
+  stremio, admin. `cargo test` runs everything, mock servers included, on any machine.
+- Same endpoints, JSON fields, files and hub log lines as the Go hub: the apps, the Sorter, the PC scripts
+  and Home watch read them. Change one only together with its readers. Where Go walked a map, Rust keeps
+  a fixed order (sorted), so answers don't change between runs.
+- The image is built from a binary made on the PC (`Dockerfile` says how); the Pi has no Rust toolchain.
+  Bump `version` in `Cargo.toml` for every deploy (the hub logs it and shows it on its page).
 - Both apps use the hub: the TV app the antenna relay, logins and updates; the Music app the library
   and getting music. Say which app a hub change is for in the commit.
-- The TorBox and NZBgeek keys are the add-on's options, typed in by whoever runs the hub: never print
-  them, never send them to the apps, `redact` them in anything logged. Read them through the
-  supervisor API if a test needs them, without echoing them.
-- Write Go tests as files (heredocs mangle backslashes) and keep files' line endings as they are.
-- Deploy only when asked: a deploy restarts the add-on for everyone using it.
+- The TorBox, NZBgeek and TMDB keys are in options.json, typed in by whoever runs the hub: never print
+  them, never send them to the apps, `redact` them in anything logged.
+- Deploy only when asked: a deploy restarts the hub for everyone using it.
 - Streams are four separate cogs (finder, sorter, record keeper, feedback; hub.md "The stream system:
   four cogs"). Fit every change to one cog and keep them talking only through their interfaces.
 
-## Phone notices (`publicip.go`)
+## Phone notices (`src/notify.rs`)
 
-The same rule in all three of the owner's Pi add-ons (Media Hub, Home watch, Home upkeep):
+The same rule in the owner's Pi apps (Media Hub, Home watch, Home upkeep):
 
-1. Every notice is also left in Home Assistant's notifications:
-   `POST /core/api/services/persistent_notification/create` with `SUPERVISOR_TOKEN`
-   (`homeassistant_api: true` in `config.yaml`).
-2. Then it goes to every phone: each `mobile_app_*` notify service in `GET /core/api/services`,
-   `POST /core/api/services/notify/<name>` with title, message and `data`, once per phone.
-3. Quiet: while `/share/phone-quiet-until.txt` holds an ISO time with a zone still to come, step
-   2 is skipped (and logged); step 1 still happens. Missing file, bad text, or a time without a
-   zone means not quiet. The file needs `share:rw` in `config.yaml`.
-4. A failure to notify is logged, never crashes the add-on.
+1. Notices go to ntfy: POST the message to `NTFY_URL` (the topic's URL) with a `Title` header.
+2. Quiet: while `<share>/phone-quiet-until.txt` holds an RFC 3339 time with a zone still to come, nothing
+   is sent (logged instead). Missing file, bad text, or a time without a zone means not quiet.
+3. A failure to notify is logged, never crashes the hub.

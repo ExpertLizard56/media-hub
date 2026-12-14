@@ -1,19 +1,12 @@
-# Built on the Pi by Home Assistant when the add-on is installed or rebuilt (scripts/deploy-hub.sh).
-# One static Go binary on plain Alpine: it needs nothing from Home Assistant's base image.
-FROM golang:1-alpine AS build
-WORKDIR /src
-# Home Assistant passes the add-on's version (config.yaml); the hub logs it.
-ARG BUILD_VERSION=dev
-COPY go.mod *.go ./
-COPY catalogdata ./catalogdata
-# The tests run on every build, so a broken one never gets installed.
-RUN CGO_ENABLED=0 go test ./...
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${BUILD_VERSION}" -o /media-hub .
-
+# The Rust Media Hub's image: the binary is built on the PC, not here (no Rust toolchain on the Pi).
+#   PC:  cargo zigbuild --release --target aarch64-unknown-linux-musl   (in code/media-hub/media_hub)
+#        copy target/aarch64-unknown-linux-musl/release/media-hub next to this file on the Pi
+#   Pi:  docker build -t media-hub-rs:<git sha> .   then that tag in /srv/home/compose.yaml
+# Same ports (8765, 8766 HTTPS), volumes (/share, /ssl, /data/options.json) and files as the Go hub.
 FROM alpine:3
-# ffmpeg makes the music's small copies (musicmobile.go); it only runs while converting.
+# ffmpeg makes the music's small copies and waveforms; it only runs while converting.
 RUN apk add --no-cache tzdata ffmpeg
-COPY --from=build /media-hub /usr/bin/media-hub
-# With the watchdog on, Home Assistant restarts the hub when this check fails (GET /health), not only when it exits.
+COPY --chmod=755 media-hub /usr/bin/media-hub
+# Home watch restarts the container when this check fails (GET /health), not only when it exits.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1:8765/health || exit 1
 CMD ["/usr/bin/media-hub"]
