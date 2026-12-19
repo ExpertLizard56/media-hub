@@ -44,7 +44,7 @@ the internet, handed to apps as they pair; empty = the hub is used at home only)
 `nzbgeek_api_key` (only for getting new music; they never leave the hub),
 `https_port` and `https_domain` (an optional second port serving the same hub over HTTPS with the
 certificate in `/ssl/<https_domain>/`; both must be set, and 0 = off), `tmdb_api_key` (the movie
-catalog; empty = off). Phone notices go to ntfy at `NTFY_URL` (an environment variable; empty = none).
+catalog; empty = off).
 
 Tests are in `src/` (`#[cfg(test)]` modules, `router_tests.rs` for the endpoints, mock servers for
 TMDB, MusicBrainz, TorBox and the rest): `cargo test` in this folder, on any machine.
@@ -117,8 +117,7 @@ name pointed at the home's internet address.
   the small copies away); if it doesn't answer, the saved home address (port 8765 on the home network).
   Antenna streams from home never use the upload.
 - If the home's internet address changes, the router's dynamic DNS follows it, so devices need
-  nothing. The hub still checks every 15 min, logs it and notifies through ntfy (`NTFY_URL`) unless
-  `/share/phone-quiet-until.txt` holds a time still to come (`src/notify.rs`, `public_address` in the
+  nothing. The hub still checks every 15 min and logs it (`src/notify.rs`, `public_address` in the
   hub log). The app pins the hub's certificate, not a name or address, so the name can point anywhere
   without a rebuild.
 - A remote device's first install: `<remote address>/i/<install code>` in Downloader.
@@ -218,7 +217,7 @@ cross-searched.
   short code it shows on screen and `PUT`s it at `/share/<SHA-256 of the code>`; the other device,
   given the code, `GET`s it once. Held in memory only, 10 minutes; the hub never sees the code.
 - `src/notify.rs`: the home's internet address, checked every 15 minutes; a change is logged
-  (`public_address`) and sent as a phone notice through ntfy.
+  (`public_address`).
 
 ## The antenna relay
 

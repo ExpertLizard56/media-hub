@@ -21,11 +21,6 @@ Things a newcomer trips on:
 - Streams are four separate cogs (finder, sorter, record keeper, feedback; hub.md "The stream system:
   four cogs"). Fit every change to one cog and keep them talking only through their interfaces.
 
-## Phone notices (`src/notify.rs`)
+## Notices
 
-The same rule in the owner's Pi apps (Media Hub, Home watch, Home upkeep):
-
-1. Notices go to ntfy: POST the message to `NTFY_URL` (the topic's URL) with a `Title` header.
-2. Quiet: while `<share>/phone-quiet-until.txt` holds an RFC 3339 time with a zone still to come, nothing
-   is sent (logged instead). Missing file, bad text, or a time without a zone means not quiet.
-3. A failure to notify is logged, never crashes the hub.
+The hub sends no phone notices: what it has to say (like a changed internet address) goes in its log.

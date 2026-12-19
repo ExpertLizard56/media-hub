@@ -18,7 +18,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub struct Paths {
     /// The hub's own folder: /share/media-hub.
     pub root: PathBuf,
-    /// The household's shared folder (phone-quiet-until.txt): /share.
+    /// The household's shared folder: /share.
     pub share: PathBuf,
     /// Real certificates, one folder per name: /ssl.
     pub ssl: PathBuf,

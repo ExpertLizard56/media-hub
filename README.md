@@ -49,7 +49,6 @@ The hub runs in Docker on any 64-bit Linux machine on your home network (a Raspb
        restart: unless-stopped
        environment:
          TZ: America/New_York        # your time zone
-         NTFY_URL: ""                # optional: an ntfy topic's URL for phone notices
        volumes:
          - ./share:/share            # the hub's files, in share/media-hub
          - ./ssl:/ssl:ro             # only for https_port
@@ -77,11 +76,6 @@ In `options.json` (the `/data` folder); they're read when the hub starts, so res
 
 Both keys are needed for album fetching, and both stay on the hub: the apps never see them, and they're
 taken out of anything logged or shown.
-
-Phone notices (the home's internet address changed, and so on) go to ntfy when `NTFY_URL` is set. To
-stop them for a while, put the time to start again in `/share/phone-quiet-until.txt` as an ISO time with
-its zone (`2026-11-16T12:00:00-05:00`). A missing file, bad text, or a time without a zone means phones
-aren't quiet.
 
 ## The port, and where the files go
 
