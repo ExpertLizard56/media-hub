@@ -1,3 +1,0 @@
-[allowlist]
-description = "install-code alphabet, not a key"
-regexes = ['keyAlphabet = "[A-Za-z0-9]+"']
