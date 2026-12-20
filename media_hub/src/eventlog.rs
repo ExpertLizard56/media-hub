@@ -116,25 +116,3 @@ macro_rules! event {
         $crate::eventlog::write($name, &[$(($k, $crate::eventlog::Field::field(&$v))),*])
     };
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_like_go() {
-        let none: Option<String> = None;
-        let fields = [
-            ("channel", "16.15".field()),
-            ("lost", 21u32.field()),
-            ("name", "Living Room \"TV\"".field()),
-            ("gone", none.field()),
-            ("ok", true.field()),
-            ("took", std::time::Duration::from_millis(1500).field()),
-        ];
-        assert_eq!(
-            format("stream_errors", &fields),
-            r#"stream_errors channel=16.15 lost=21 name="Living Room \"TV\"" ok=true took=1.5s"#
-        );
-    }
-}

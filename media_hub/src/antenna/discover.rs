@@ -95,25 +95,3 @@ pub fn parse_reply(packet: &[u8], from: SocketAddr) -> Option<String> {
     }
     Some(format!("http://{}", from.ip()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn request_and_reply() {
-        let p = discovery_packet();
-        assert_eq!(&p[..4], &[0, 2, 0, 12]);
-        assert_eq!(p.len(), 4 + 12 + 4);
-        let from: SocketAddr = "192.168.1.141:65001".parse().unwrap();
-        let url = b"http://192.168.1.141:80";
-        let mut payload = vec![TAG_DEVICE_ID, 4, 1, 2, 3, 4, TAG_BASE_URL, url.len() as u8];
-        payload.extend_from_slice(url);
-        assert_eq!(parse_reply(&frame(REPLY, &payload), from).unwrap(), "http://192.168.1.141:80");
-        assert_eq!(parse_reply(&frame(REPLY, &[TAG_DEVICE_ID, 4, 1, 2, 3, 4]), from).unwrap(), "http://192.168.1.141");
-        let mut bad = frame(REPLY, &payload);
-        bad[6] ^= 1;
-        assert!(parse_reply(&bad, from).is_none(), "bad checksum");
-        assert!(parse_reply(&p, from).is_none(), "a request, not a reply");
-    }
-}

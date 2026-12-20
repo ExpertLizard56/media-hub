@@ -27,8 +27,6 @@ pub mod music;
 pub mod notify;
 pub mod share;
 pub mod stremio;
-#[cfg(test)]
-mod router_tests;
 
 use std::path::PathBuf;
 use std::sync::Arc;

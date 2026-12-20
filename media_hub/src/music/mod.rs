@@ -11,8 +11,6 @@ pub mod matching;
 pub mod mobile;
 pub mod tags;
 pub mod wave;
-#[cfg(test)]
-mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;

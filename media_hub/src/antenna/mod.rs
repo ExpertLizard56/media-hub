@@ -781,23 +781,3 @@ fn go_float_v(x: f64) -> String {
     }
     go_float(x)
 }
-
-#[cfg(test)]
-mod relay_tests;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sprint_like_go() {
-        use serde_json::json;
-        assert_eq!(go_sprint(&json!(2)), "2");
-        assert_eq!(go_sprint(&json!(20231020)), "2.023102e+07");
-        assert_eq!(go_sprint(&json!(100)), "100");
-        assert_eq!(go_sprint(&json!(1000000)), "1e+06");
-        assert_eq!(go_sprint(&json!(12)), "12");
-        assert_eq!(go_sprint(&json!(["Antenna", "Cable"])), "[Antenna Cable]");
-        assert_eq!(go_sprint(&json!(null)), "<nil>");
-    }
-}

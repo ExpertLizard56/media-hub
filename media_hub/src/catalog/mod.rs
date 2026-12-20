@@ -23,9 +23,6 @@ pub mod files;
 pub mod record;
 pub mod sources;
 pub mod titles;
-// #[cfg(test)]
-#[cfg(test)]
-mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};

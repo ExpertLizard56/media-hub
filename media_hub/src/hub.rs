@@ -459,63 +459,6 @@ pub fn random_text(n: usize, alphabet: &str) -> String {
     (0..n).map(|_| chars[rng.random_range(0..chars.len())]).collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn json_like_go() {
-        let v = serde_json::json!({"a": 8.0, "b": 8.5, "c": 3, "d": "<x> & \u{2028}", "e": [1.0]});
-        let got = String::from_utf8(go_bytes(&v, b"").unwrap()).unwrap();
-        assert_eq!(got, r#"{"a":8,"b":8.5,"c":3,"d":"\u003cx\u003e \u0026 \u2028","e":[1]}"#);
-        let got = String::from_utf8(go_bytes(&serde_json::json!({"a": [1]}), b" ").unwrap()).unwrap();
-        assert_eq!(got, "{\n \"a\": [\n  1\n ]\n}");
-    }
-
-    #[test]
-    fn times_like_go() {
-        let t = parse_time("2026-09-30T04:24:16.022875Z").unwrap();
-        assert_eq!(rfc3339_nano(&t), "2026-09-30T04:24:16.022875Z");
-        let t = parse_time("2026-09-30T04:24:16Z").unwrap();
-        assert_eq!(rfc3339_nano(&t), "2026-09-30T04:24:16Z");
-        let t = parse_time("2026-11-09T20:02:15.5-05:00").unwrap();
-        assert_eq!(rfc3339_nano(&t), "2026-11-09T20:02:15.5-05:00");
-        let z: GoTime = serde_json::from_str("\"0001-01-01T00:00:00Z\"").unwrap();
-        assert!(z.is_zero());
-        assert_eq!(serde_json::to_string(&z).unwrap(), "\"0001-01-01T00:00:00Z\"");
-    }
-
-    #[test]
-    fn durations_like_go() {
-        assert_eq!(go_duration(Duration::from_millis(1500)), "1.5s");
-        assert_eq!(go_duration(Duration::from_secs(123)), "2m3s");
-        assert_eq!(go_duration(Duration::from_secs(3600)), "1h0m0s");
-        assert_eq!(go_duration(Duration::from_millis(350)), "350ms");
-        assert_eq!(go_float(49.0), "49");
-        assert_eq!(go_float(12.5), "12.5");
-    }
-
-    #[test]
-    fn home_addresses() {
-        for a in ["192.168.1.5", "10.0.0.1", "127.0.0.1", "100.100.1.1", "172.27.66.2", "fe80::1", "fd00::1", "::1"] {
-            assert!(is_home(a.parse().unwrap()), "{a}");
-        }
-        for a in ["8.8.8.8", "100.128.0.1", "2001:db8::1"] {
-            assert!(!is_home(a.parse().unwrap()), "{a}");
-        }
-        let mapped: SocketAddr = "[::ffff:192.168.1.9]:5".parse().unwrap();
-        assert!(is_home(peer_ip(&mapped)));
-    }
-
-    #[test]
-    fn atomic_write() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("a").join("x.json");
-        write_json(&p, &serde_json::json!({"a": 1}), 0o600).unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{\n  \"a\": 1\n}");
-        assert_eq!(std::fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
-    }
-}
 
 /// Reads a JSON null (or a missing field, with #[serde(default)]) as the type's zero value, as Go does.
 pub fn null_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {

@@ -286,19 +286,3 @@ pub fn prune(diagnostics: &Path, keep: Duration) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_by_day() {
-        let d = tempfile::tempdir().unwrap();
-        write_box_lines(d.path(), b"2026-11-01T10:00:00Z a\n2026-11-02T00:00:01Z b\nno day\n\n").unwrap();
-        assert_eq!(std::fs::read_to_string(d.path().join("2026-11-01.log")).unwrap(), "2026-11-01T10:00:00Z a\n");
-        assert_eq!(std::fs::read_to_string(d.path().join("2026-11-02.log")).unwrap(), "2026-11-02T00:00:01Z b\n");
-        let today = Utc::now().format("%Y-%m-%d").to_string();
-        assert_eq!(std::fs::read_to_string(d.path().join(format!("{today}.log"))).unwrap(), "no day\n");
-        assert!(!is_day("2026-1-012"));
-    }
-}

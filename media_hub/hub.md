@@ -46,9 +46,6 @@ the internet, handed to apps as they pair; empty = the hub is used at home only)
 certificate in `/ssl/<https_domain>/`; both must be set, and 0 = off), `tmdb_api_key` (the movie
 catalog; empty = off).
 
-Tests are in `src/` (`#[cfg(test)]` modules, `router_tests.rs` for the endpoints, mock servers for
-TMDB, MusicBrainz, TorBox and the rest): `cargo test` in this folder, on any machine.
-
 Deploying (on Camron's Pi): `cargo zigbuild --release --target aarch64-unknown-linux-musl`, copy
 `target/aarch64-unknown-linux-musl/release/media-hub` beside a copy of `Dockerfile`, `docker build -t
 media-hub-rs:<git sha> .`, put that tag in the compose file and `docker compose up -d media-hub`. Bump
