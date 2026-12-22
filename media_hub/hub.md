@@ -46,7 +46,8 @@ the internet, handed to apps as they pair; empty = the hub is used at home only)
 certificate in `/ssl/<https_domain>/`; both must be set, and 0 = off), `tmdb_api_key` (the movie
 catalog; empty = off).
 
-Deploying (on Camron's Pi): `cargo zigbuild --release --target aarch64-unknown-linux-musl`, copy
+Deploying (on Camron's Pi): `cargo zigbuild --release --target aarch64-unknown-linux-musl` (run in `media_hub/`, so
+`.cargo/config.toml` there keeps zig's leaking malloc out), copy
 `target/aarch64-unknown-linux-musl/release/media-hub` beside a copy of `Dockerfile`, `docker build -t
 media-hub-rs:<git sha> .`, put that tag in the compose file and `docker compose up -d media-hub`. Bump
 `version` in `Cargo.toml` for each change (the hub logs it and shows it on its page).

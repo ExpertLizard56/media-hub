@@ -1,0 +1,8 @@
+# Link with Rust's own linker and musl even under `cargo zigbuild` (zig then only compiles the C parts): zig 0.17's
+# malloc doesn't reuse memory that one thread takes and another frees, so a hub that runs for weeks keeps growing.
+# Given as a flag because zigbuild overrides the usual `linker` setting.
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-Clinker=rust-lld"]
+
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-Clinker=rust-lld"]

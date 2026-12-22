@@ -1,6 +1,6 @@
 [package]
 name = "media-hub"
-version = "0.31.1"
+version = "0.31.2"
 edition = "2024"
 publish = false
 description = "Updates and logs for the TV and Music apps, antenna channels, a music library and a movie catalog."
