@@ -73,6 +73,9 @@ pub struct PairedDevice {
     pub paired: GoTime,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub blocked: bool,
+    /// Whether it may use On Demand (ondemand.rs): the owner's choice on the hub's page, off for a new one.
+    #[serde(rename = "onDemand", default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_demand: bool,
     /// When it last used the hub from outside the home.
     #[serde(rename = "lastAway", default)]
     pub last_away: GoTime,
@@ -136,6 +139,8 @@ impl Access {
         d.name = name.to_string();
         d.key = random_text(32, KEY_ALPHABET);
         d.paired = GoTime::now();
+        // Pairing again (an app update, a cleared app) keeps On Demand, but not for one that was blocked.
+        d.on_demand &= !d.blocked;
         d.blocked = false;
         let key = d.key.clone();
         self.save(&mut i);
@@ -190,6 +195,24 @@ impl Access {
         });
         d.name = name.to_string();
         self.save(&mut i);
+    }
+
+    pub fn set_on_demand(&self, id: &str, on: bool) {
+        let mut i = self.inner.lock().unwrap();
+        if let Some(d) = i.devices.get_mut(id) {
+            d.on_demand = on;
+            crate::event!("device_on_demand", "device" => id, "on" => on);
+            self.save(&mut i);
+        }
+    }
+
+    /// Whether the device with this key of its own may use On Demand. Never the shared key: it isn't one device's.
+    pub fn on_demand(&self, key: &str) -> bool {
+        let i = self.inner.lock().unwrap();
+        i.devices
+            .values()
+            .find(|d| !d.key.is_empty() && bool::from(key.as_bytes().ct_eq(d.key.as_bytes())))
+            .is_some_and(|d| d.on_demand && !d.blocked)
     }
 
     pub fn set_blocked(&self, id: &str, blocked: bool) {

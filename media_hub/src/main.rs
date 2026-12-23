@@ -25,6 +25,7 @@ pub mod listen;
 pub mod memory;
 pub mod music;
 pub mod notify;
+pub mod ondemand;
 pub mod share;
 pub mod stremio;
 
@@ -59,6 +60,7 @@ pub struct App {
     pub music: Arc<music::Library>,
     pub fetcher: Arc<music::fetch::Fetcher>,
     pub catalog: Arc<catalog::Catalog>,
+    pub ondemand: Arc<ondemand::OnDemand>,
     pub files: Arc<catalog::files::FileTrack>,
     pub devices: Arc<catalog::devices::DeviceTrack>,
 }
@@ -98,6 +100,12 @@ pub fn router(app: App) -> Router {
         .route("/catalog/file/{key}", get(catalog::files::serve_file))
         .route("/catalog/devices", get(catalog::devices::serve_devices))
         .route("/catalog/device/{box}", get(catalog::devices::serve_device))
+        .route("/ondemand/rows", get(ondemand::rows))
+        .route("/ondemand/row/{id}", get(ondemand::row))
+        .route("/ondemand/search", get(ondemand::search))
+        .route("/ondemand/title/{id}", get(ondemand::title))
+        .route("/ondemand/versions/{id}", get(ondemand::versions))
+        .route("/ondemand/play/{id}", get(ondemand::play))
         .route("/stremio/manifest.json", get(stremio::manifest))
         .route("/stremio/catalog/movie/{*rest}", get(stremio::catalog_row))
         .route("/stremio/meta/movie/{*rest}", get(stremio::meta))
@@ -198,6 +206,7 @@ async fn main() {
         music: music.clone(),
         fetcher: music::fetch::Fetcher::new(&paths.root, &options.torbox_api_key, &options.nzbgeek_api_key, music),
         catalog: Arc::new(catalog::Catalog::new(&options.tmdb_api_key, &paths.catalog(), VERSION)),
+        ondemand: Arc::new(ondemand::OnDemand::new(&options.stream_addon)),
         files: Arc::new(catalog::files::FileTrack::new(&paths.catalog())),
         devices: Arc::new(catalog::devices::DeviceTrack::new(&paths.catalog())),
     };
@@ -208,6 +217,7 @@ async fn main() {
     app.devices.clone().keep_written();
     if app.catalog.on() {
         tokio::spawn(app.catalog.clone().keep_fresh());
+        tokio::spawn(app.catalog.clone().keep_shows_fresh());
     }
     let router = router(app);
 

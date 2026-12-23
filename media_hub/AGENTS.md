@@ -7,7 +7,7 @@ Things a newcomer trips on:
 
 - Rust since 0.31.0 (Dec 14; the Go hub is in git history before that). `src/` has one module per area:
   apps and updates, access and pairing, antenna, music (library, fetch), catalog (the record keeper),
-  stremio, admin.
+  ondemand (the TV app's On Demand), stremio, admin.
 - Same endpoints, JSON fields, files and hub log lines as the Go hub: the apps, the Sorter, the PC scripts
   and Home watch read them. Change one only together with its readers. Where Go walked a map, Rust keeps
   a fixed order (sorted), so answers don't change between runs.

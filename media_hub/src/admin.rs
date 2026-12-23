@@ -58,9 +58,9 @@ pub const LOG_SECTIONS: [LogSection; 6] = [
     },
     LogSection {
         id: "catalog",
-        title: "Movie catalog",
-        about: "The daily TMDB refresh, corrections read, catalog files.",
-        prefixes: &["catalog_"],
+        title: "On Demand",
+        about: "The daily TMDB refresh of movies and shows, corrections read, catalog files, versions looked for.",
+        prefixes: &["catalog_", "ondemand_"],
     },
     LogSection { id: "hub", title: "Hub", about: "Starts, memory, the home's internet address, notifications.", prefixes: &[] },
 ];
@@ -93,6 +93,8 @@ pub struct DeviceRow {
     /// "own" (paired, a key of its own), "shared" (reports in, uses the one shared key or none), "blocked".
     pub access: &'static str,
     pub paired: bool,
+    /// Whether it may use On Demand.
+    pub on_demand: bool,
     /// Seen in the last week: listed first; the rest fold under "Older devices".
     pub recent: bool,
     seen: Option<DateTime<FixedOffset>>,
@@ -111,6 +113,7 @@ pub fn devices(app: &crate::App) -> Vec<DeviceRow> {
             last_seen: String::new(),
             access: "shared",
             paired: false,
+            on_demand: false,
             recent: false,
             seen: None,
             days: vec![],
@@ -144,6 +147,7 @@ pub fn devices(app: &crate::App) -> Vec<DeviceRow> {
         }
         if !d.key.is_empty() {
             r.paired = true;
+            r.on_demand = d.on_demand;
             r.access = if d.blocked { "blocked" } else { "own" };
         }
         for t in [&d.last_away, &d.paired] {
@@ -205,7 +209,7 @@ fn is_day(d: &str) -> bool {
         && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
-/// The hub's own address on the home network, for devices that can't find homeassistant.local.
+/// The hub's own address on the home network, shown for connecting a device.
 #[cfg(unix)]
 fn lan_address() -> String {
     let mut out = String::new();
@@ -309,7 +313,8 @@ pub async fn index(State(app): State<crate::App>, req: Request) -> Response {
     r
 }
 
-/// POST /admin/device/{id}/{action}: rename (form "name"), block, unblock or remove, then back to the page.
+/// POST /admin/device/{id}/{action}: rename (form "name"), block, unblock, allow-on-demand,
+/// stop-on-demand or remove, then back to the page.
 pub async fn device_action(
     State(app): State<crate::App>,
     UrlPath((id, action)): UrlPath<(String, String)>,
@@ -342,6 +347,8 @@ pub async fn device_action(
         }
         "block" => app.access.set_blocked(&id, true),
         "unblock" => app.access.set_blocked(&id, false),
+        "allow-on-demand" => app.access.set_on_demand(&id, true),
+        "stop-on-demand" => app.access.set_on_demand(&id, false),
         "remove" => app.access.remove(&id, &app.hub.paths.diagnostics()),
         _ => return not_found(),
     }
@@ -609,13 +616,26 @@ fn device_html(d: &DeviceRow) -> String {
         "blocked" => format!(r#"<form method="post" action="device/{}/unblock"><button>Unblock</button></form>"#, d.id),
         _ => String::new(),
     };
+    // Only a device with a key of its own can be told apart from the others.
+    let (on_demand_tag, on_demand) = match (d.access, d.on_demand) {
+        ("own", true) => (
+            r#"<span class="tag">On Demand</span>"#,
+            format!(r#"<form method="post" action="device/{}/stop-on-demand"><button>Stop On Demand</button></form>"#, d.id),
+        ),
+        ("own", false) => (
+            "",
+            format!(r#"<form method="post" action="device/{}/allow-on-demand"><button>Allow On Demand</button></form>"#, d.id),
+        ),
+        _ => ("", String::new()),
+    };
     let (id, name) = (&d.id, esc(&d.name));
     format!(
         r#"<div class="item">
-<div class="top"><span class="name">{name}</span>{tag}</div>
+<div class="top"><span class="name">{name}</span>{tag}{on_demand_tag}</div>
 <div class="dim">{seen} · {short}</div>
 <div class="actions">
 <details><summary class="btn">Rename</summary><div class="more"><form method="post" action="device/{id}/rename"><input type="text" name="name" value="{name}" maxlength="80"> <button>Save</button></form></div></details>
+{on_demand}
 {block}
 <form method="post" action="device/{id}/remove" onsubmit="return confirm('Remove {js}? Its key stops working and its logs are deleted.')"><button class="bad">Remove</button></form>
 </div>
@@ -649,11 +669,8 @@ fn page(app: &crate::App) -> String {
     let mut h = String::from(HEAD);
     h.push_str(&format!("<div class=\"dim\">Version {}</div>\n\n", esc(crate::VERSION)));
     h.push_str("<div class=\"card\">\n<h2>Connect a device</h2>\n<div class=\"dim\">TV app: Settings, Sources, Media Hub. The Music app asks when it opens.</div>\n<div class=\"pair\">\n");
-    h.push_str("<div><div class=\"dim\">Hub address</div><div class=\"big\">homeassistant.local</div>");
-    if !lan.is_empty() {
-        h.push_str(&format!("<div class=\"dim\">or {}</div>", esc(&lan)));
-    }
-    h.push_str("</div>\n");
+    let address = if lan.is_empty() { "Not known: this machine's address on your network" } else { &lan };
+    h.push_str(&format!("<div><div class=\"dim\">Hub address</div><div class=\"big\">{}</div></div>\n", esc(address)));
     h.push_str(&format!(
         "<div><div class=\"dim\">Install code</div><div class=\"big\">{}</div></div>\n</div>\n",
         esc(&app.access.install_code())
@@ -674,7 +691,7 @@ fn page(app: &crate::App) -> String {
     }
     h.push_str("\n</div>\n\n\n\n");
 
-    h.push_str("<div class=\"card\">\n<h2>Devices</h2>\n<div class=\"dim\">Block works from outside the home only. Their logs are under Logs, below.</div>\n");
+    h.push_str("<div class=\"card\">\n<h2>Devices</h2>\n<div class=\"dim\">Block works from outside the home only. On Demand (movies and shows in the TV app) is only for the devices you allow. Their logs are under Logs, below.</div>\n");
     if recent.is_empty() {
         h.push_str("<p class=\"dim\">No device seen this week.</p>");
     }

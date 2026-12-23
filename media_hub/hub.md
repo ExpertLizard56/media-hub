@@ -35,6 +35,8 @@ Contents: [Files and settings](#files-and-settings) · [Updates](#updates) · [D
 | `src/catalog/files.rs` | the file track record: per stream file (movies and episodes), its plays, stalls, failures, link tests and Sorter links with a verdict (proven, failed, stalls, untested), for the Sorter: files.json in the catalog folder, `/catalog/files[?verdict=]`, `/catalog/file/<hash or fp>` (home only) |
 | `src/catalog/devices.rs` | device finds: what each box and its TV can play, from the PC's device-facts.json ("Device facts.ps1" over adb: hardware decoders, TV HDR from EDID, settings, IP) joined with each box's plays and sound log; devices.json in the catalog folder, `/catalog/devices`, `/catalog/device/<box or ip>` (home only) |
 | `src/catalog/titles.rs` | title records: every movie (catalog or not) and show he watched or the PC link-tested, shows holding their episodes, from plays.jsonl (Stremio's plays only) and links.jsonl; `/catalog/titles[?kind=&since=]`, `/catalog/title/<tt id, episode id or tmdb:id>` (home only) |
+| `src/catalog/shows.rs`, `src/catalog/pages.rs` | shows to browse; title pages (cast, episodes, trailer) and searching, both kinds |
+| `src/ondemand.rs` | the TV app's On Demand (`/ondemand/`): rows, search, title pages, versions, playing |
 | `src/stremio.rs` | a home-only Stremio add-on over the catalog, for testing it (`/stremio/manifest.json`) |
 | `src/admin.rs` | the hub's page (`/admin/`) |
 
@@ -44,7 +46,7 @@ the internet, handed to apps as they pair; empty = the hub is used at home only)
 `nzbgeek_api_key` (only for getting new music; they never leave the hub),
 `https_port` and `https_domain` (an optional second port serving the same hub over HTTPS with the
 certificate in `/ssl/<https_domain>/`; both must be set, and 0 = off), `tmdb_api_key` (the movie
-catalog; empty = off).
+catalog; empty = off), `stream_addon` (a Stremio stream add-on's address, for On Demand; empty = off).
 
 Deploying (on Camron's Pi): `cargo zigbuild --release --target aarch64-unknown-linux-musl` (run in `media_hub/`, so
 `.cargo/config.toml` there keeps zig's leaking malloc out), copy
@@ -127,7 +129,7 @@ name pointed at the home's internet address.
   access.json. Blocking works from outside the home only (at home no key is asked for).
 - The hub's page (`src/admin.rs`, `/admin/`; answers only a proxy on the same machine that names the
   signed-in user in `X-Remote-User-Id`, Caddy's login at hub.home.lan here): connect a device (address, install code, New code), every device with
-  rename / block / remove; Logs: Device logs (tick All devices or some, then how far back: today, 3, 7,
+  rename / block / remove and Allow / Stop On Demand; Logs: Device logs (tick All devices or some, then how far back: today, 3, 7,
   14 days or all, counted from local midnight by each line's own time since day files are UTC days; one
   device a .log, several a zip), the hub's log by section (antenna, music library, music downloads,
   connections, hub) with each section's last entry, and everything as one zip. Every downloaded line's
@@ -263,6 +265,26 @@ whose dates hold today (the shortest when two do), New Releases, then every tag 
 After the refresh, `src/catalog/sources.rs` reads IMDb's daily ratings file (the rating rows sort by when it
 has more votes than TMDB's, and the one Stremio shows) and asks Wikidata about each movie every 30 days,
 150 a query: Oscar wins and nominations, based on a book, based on actual events, film series. Those give
-the tags Oscar Winners, Based on a Book and Based on a True Story. No keys needed. `src/catalog/record.rs` puts everything known about each movie into one record for other processes (AI tagging, a stream sorter): the catalog's own data, the stream check (streams.json) and the PC's Playback report plays and link tests (plays.jsonl, links.jsonl, copied into the catalog folder by "Copy to Pi.ps1"), at `/catalog/movie/<tmdb or tt id>` and `/catalog/movies` (`?since=<time>` for only the records updated since), home only. Each source is one section with nothing repeated from another; plays and link tests come summed up (counts, medians), plays newest first, link tests grouped by file with the working, fastest ones first; the plays' offered lists and box hardware stay on the PC. Each row's order is fixed for the day. The TV app will read the rows later; until then `src/stremio.rs`
-serves them to Stremio on the home network only (guard turns away everything else without a hub key),
+the tags Oscar Winners, Based on a Book and Based on a True Story. No keys needed. `src/catalog/record.rs` puts everything known about each movie into one record for other processes (AI tagging, a stream sorter): the catalog's own data, the stream check (streams.json) and the PC's Playback report plays and link tests (plays.jsonl, links.jsonl, copied into the catalog folder by "Copy to Pi.ps1"), at `/catalog/movie/<tmdb or tt id>` and `/catalog/movies` (`?since=<time>` for only the records updated since), home only. Each source is one section with nothing repeated from another; plays and link tests come summed up (counts, medians), plays newest first, link tests grouped by file with the working, fastest ones first; the plays' offered lists and box hardware stay on the PC. Each row's order is fixed for the day. The TV app shows the rows (On Demand, below); `src/stremio.rs`
+also serves them to Stremio on the home network only (guard turns away everything else without a hub key),
 at `https://<https_domain>:<https_port>/stremio/manifest.json`. It is never published.
+
+`src/catalog/shows.rs` does the same for shows, without the ratings, awards and hand sorting: popular ones, what's on
+now and a row per genre, kept in `shows.json`. News, soaps and talk shows are left out.
+
+## On Demand (the TV app)
+
+`src/ondemand.rs`, on when both `tmdb_api_key` and `stream_addon` are set. The app has no add-ons of its own: it
+asks the hub for everything.
+
+- **Allowed device by device** on the hub's page, off for every new one: the versions come from the owner's own
+  streaming account, which isn't to be shared. Every request carries the device's own key over TLS, at home too.
+  Not set up: 404. Not allowed, no key, or plain HTTP: 403.
+- `/ondemand/rows`, `/ondemand/row/<id>?skip=<n>`, `/ondemand/search?q=`, `/ondemand/title/<id>` (runtime, cast,
+  episodes, the trailer's YouTube address), `/ondemand/versions/<id>`, `/ondemand/play/<id>`. Ids are `movie:<tmdb>`,
+  `show:<tmdb>`, `show:<tmdb>:<season>:<episode>`, or an IMDb id.
+- **Trailers** come from TMDB: an official one first, then the earliest, a show's first season included, so later
+  seasons aren't given away.
+- **Versions** are the add-on's, in its order, without the ones that are only torrents. The app never gets the add-on's
+  links: `/ondemand/play/<id>` looks up where one leads and sends the player there, so it works away from home and
+  stops when the device is no longer allowed.

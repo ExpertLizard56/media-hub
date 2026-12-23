@@ -66,6 +66,8 @@ pub struct Options {
     pub https_domain: String,
     /// TMDB's API key (v3 key or read access token) for the movie catalog; empty = no catalog.
     pub tmdb_api_key: String,
+    /// The address of a Stremio stream add-on, for the TV app's On Demand section (ondemand.rs); empty = none.
+    pub stream_addon: String,
 }
 
 impl Options {

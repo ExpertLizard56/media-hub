@@ -1,6 +1,6 @@
 //! The movie catalog: rows of movies (tag rows, holiday rows, new releases) built from TMDB, for the TV
-//! app's On Demand section later and, for now, a Stremio add-on used for testing (stremio.rs). Nothing
-//! in here knows about Stremio: both read rows() and movie().
+//! app's On Demand section (ondemand.rs) and a Stremio add-on (stremio.rs). Nothing in here knows about
+//! Stremio: both read rows() and movie(). Shows are in shows.rs, title pages and searching in pages.rs.
 //!
 //! - Turned on by the option tmdb_api_key; empty = off and nothing else changes.
 //! - Every day (and on the first start) it pulls movies from TMDB: popular English movies per genre,
@@ -20,7 +20,9 @@
 
 pub mod devices;
 pub mod files;
+pub mod pages;
 pub mod record;
+pub mod shows;
 pub mod sources;
 pub mod titles;
 
@@ -239,6 +241,8 @@ pub struct Catalog {
     /// One refresh at a time.
     refresh: tokio::sync::Mutex<()>,
     pub state: Mutex<State>,
+    shows: Mutex<shows::Shows>,
+    pages: pages::Pages,
     pub(crate) records: Mutex<record::Files>,
 }
 
@@ -260,9 +264,12 @@ impl Catalog {
             at: Mutex::new(None),
             refresh: tokio::sync::Mutex::new(()),
             state: Mutex::new(State { seed, ..Default::default() }),
+            shows: Mutex::default(),
+            pages: Mutex::default(),
             records: Mutex::new(record::Files::default()),
         };
         c.load();
+        c.load_shows();
         c
     }
 
