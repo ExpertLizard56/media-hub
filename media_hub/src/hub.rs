@@ -68,6 +68,8 @@ pub struct Options {
     pub tmdb_api_key: String,
     /// The address of a Stremio stream add-on, for the TV app's On Demand section (ondemand.rs); empty = none.
     pub stream_addon: String,
+    /// Who to tell which of those versions really played (POST <address>/played); empty = nobody.
+    pub plays_to: String,
 }
 
 impl Options {

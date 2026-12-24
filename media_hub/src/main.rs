@@ -106,6 +106,7 @@ pub fn router(app: App) -> Router {
         .route("/ondemand/title/{id}", get(ondemand::title))
         .route("/ondemand/versions/{id}", get(ondemand::versions))
         .route("/ondemand/play/{id}", get(ondemand::play))
+        .route("/ondemand/played/{id}", post(ondemand::played))
         .route("/stremio/manifest.json", get(stremio::manifest))
         .route("/stremio/catalog/movie/{*rest}", get(stremio::catalog_row))
         .route("/stremio/meta/movie/{*rest}", get(stremio::meta))
@@ -206,7 +207,7 @@ async fn main() {
         music: music.clone(),
         fetcher: music::fetch::Fetcher::new(&paths.root, &options.torbox_api_key, &options.nzbgeek_api_key, music),
         catalog: Arc::new(catalog::Catalog::new(&options.tmdb_api_key, &paths.catalog(), VERSION)),
-        ondemand: Arc::new(ondemand::OnDemand::new(&options.stream_addon)),
+        ondemand: Arc::new(ondemand::OnDemand::new(&options.stream_addon, &options.plays_to)),
         files: Arc::new(catalog::files::FileTrack::new(&paths.catalog())),
         devices: Arc::new(catalog::devices::DeviceTrack::new(&paths.catalog())),
     };

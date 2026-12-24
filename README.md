@@ -72,6 +72,7 @@ In `options.json` (the `/data` folder); they're read when the hub starts, so res
 | `https_domain` | Optional. The folder of the HTTPS certificate in `/ssl`: the hub uses `/ssl/<https_domain>/fullchain.pem` and `privkey.pem`. Needed with `https_port`. A renewed certificate is used within a minute, without restarting the hub. |
 | `tmdb_api_key` | Optional. A TMDB API key (or read access token) for the catalog: rows of movies and shows refreshed daily, for the TV app's On Demand, and which a home-network-only Stremio add-on at `/stremio/manifest.json` shows for testing. Empty turns it off. |
 | `stream_addon` | Optional. The address of a Stremio stream add-on (`http://<address>:<port>`) the hub gets versions of movies and shows from, for the TV app's On Demand. Needs `tmdb_api_key` too. Each device has to be allowed on the hub's page first. Empty turns it off. |
+| `plays_to` | Optional. An address (`http://<address>:<port>`) told which of those versions really played: `POST /played` with `{"plays":[{"hash","worked","at"}]}`. For links ending in `/play/<hash>`. Empty turns it off. |
 | `torbox_api_key` | Optional. Your TorBox API key (TorBox, Settings, API), for getting albums: TorBox does the Usenet downloading. |
 | `nzbgeek_api_key` | Optional. Your NZBgeek API key (your profile there), which searches Usenet for the albums. |
 

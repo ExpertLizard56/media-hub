@@ -46,7 +46,8 @@ the internet, handed to apps as they pair; empty = the hub is used at home only)
 `nzbgeek_api_key` (only for getting new music; they never leave the hub),
 `https_port` and `https_domain` (an optional second port serving the same hub over HTTPS with the
 certificate in `/ssl/<https_domain>/`; both must be set, and 0 = off), `tmdb_api_key` (the movie
-catalog; empty = off), `stream_addon` (a Stremio stream add-on's address, for On Demand; empty = off).
+catalog; empty = off), `stream_addon` (a Stremio stream add-on's address, for On Demand; empty = off),
+`plays_to` (who to tell which versions really played: the finder's address; empty = nobody).
 
 Deploying (on Camron's Pi): `cargo zigbuild --release --target aarch64-unknown-linux-musl` (run in `media_hub/`, so
 `.cargo/config.toml` there keeps zig's leaking malloc out), copy
@@ -288,3 +289,8 @@ asks the hub for everything.
 - **Versions** are the add-on's, in its order, without the ones that are only torrents. The app never gets the add-on's
   links: `/ondemand/play/<id>` looks up where one leads and sends the player there, so it works away from home and
   stops when the device is no longer allowed.
+- **What played** goes to `plays_to` as POST `<address>/played` `{"plays":[{hash,worked,at}]}`, so the finder learns from
+  the app's plays as it does from Stremio's (the play recorder sends the same). Worked: the app says so at the first
+  picture (POST `/ondemand/played/<id>`). Didn't: the add-on's link answered 404. Any other trouble isn't sent, since it
+  isn't the file's. The hash is the end of the link's path; a link without one is left out. Plays wait in memory while
+  the finder doesn't answer. `ondemand_played` and `ondemand_played_failed` in the hub's log.

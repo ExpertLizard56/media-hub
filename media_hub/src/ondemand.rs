@@ -8,9 +8,11 @@
 //! - The app never gets the add-on's links: a version's url is /ondemand/play/<id> here, which looks up
 //!   where the add-on's link leads and sends the player there. So it works away from home, where the
 //!   add-on can't be reached, and stops when the device is no longer allowed.
+//! - What came of a play goes to plays_to, if set: the app says when a version really showed a picture
+//!   (/ondemand/played/<id>), and a link that answers 404 is a file that's no longer there.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Path as UrlPath, Request, State};
@@ -30,6 +32,8 @@ const PAGE: usize = 100;
 const VERSIONS_WAIT: Duration = Duration::from_secs(55);
 /// How long a version can be played after it was listed.
 const LINK_KEPT: Duration = Duration::from_secs(48 * 60 * 60);
+/// Plays in one message to plays_to, and the most kept while it doesn't answer.
+const MOST_PLAYS: usize = 200;
 
 pub struct OnDemand {
     addon: Option<Url>,
@@ -37,21 +41,47 @@ pub struct OnDemand {
     http: reqwest::Client,
     /// Play id -> the add-on's link, and when it was last listed.
     links: Mutex<HashMap<String, (Instant, String)>>,
+    plays_to: Option<Url>,
+    /// Plays not sent on yet, oldest first. Held while sending, so none is sent twice or lost.
+    plays: tokio::sync::Mutex<Vec<Play>>,
+}
+
+/// What came of one play, as plays_to takes it.
+#[derive(Clone, Serialize)]
+struct Play {
+    hash: String,
+    worked: bool,
+    at: String,
+}
+
+/// The file's hash in the add-on's link (…/play/<hash>?…): 40 hex digits for a torrent, 32 for Usenet.
+fn hash_in(link: &str) -> Option<String> {
+    let url = Url::parse(link).ok()?;
+    let last = url.path_segments()?.next_back()?;
+    let is_hash = matches!(last.len(), 32 | 40) && last.bytes().all(|b| b.is_ascii_hexdigit());
+    is_hash.then(|| last.to_lowercase())
+}
+
+/// The setting [name]'s address, if it is one.
+fn address(name: &str, text: &str, without: &str) -> Option<Url> {
+    let text = text.trim();
+    match Url::parse(text) {
+        Ok(u) if u.has_host() => Some(u),
+        _ if text.is_empty() => None,
+        _ => {
+            logf!("options: {name} isn't an address like http://192.168.1.50:7000; {without}");
+            None
+        }
+    }
 }
 
 impl OnDemand {
-    pub fn new(addon: &str) -> OnDemand {
-        let text = addon.trim().trim_end_matches("/manifest.json").trim_end_matches('/');
-        let addon = match Url::parse(text) {
-            Ok(u) if u.has_host() => Some(u),
-            _ if text.is_empty() => None,
-            _ => {
-                logf!("options: stream_addon isn't an address like http://192.168.1.50:7000; On Demand stays off");
-                None
-            }
-        };
+    pub fn new(addon: &str, plays_to: &str) -> OnDemand {
+        let addon = addon.trim().trim_end_matches("/manifest.json").trim_end_matches('/');
         OnDemand {
-            addon,
+            addon: address("stream_addon", addon, "On Demand stays off"),
+            plays_to: address("plays_to", plays_to.trim().trim_end_matches('/'), "plays aren't passed on"),
+            plays: tokio::sync::Mutex::default(),
             http: reqwest::Client::builder()
                 .user_agent(crate::hub::USER_AGENT)
                 .redirect(reqwest::redirect::Policy::none())
@@ -67,6 +97,45 @@ impl OnDemand {
         let id: String = Sha256::digest(link).iter().take(16).map(|b| format!("{b:02x}")).collect();
         self.links.lock().unwrap().insert(id.clone(), (Instant::now(), link.to_string()));
         id
+    }
+
+    /// The add-on's link behind a play id, while it's still good.
+    fn link(&self, id: &str) -> Option<String> {
+        let links = self.links.lock().unwrap();
+        links.get(id).filter(|(at, _)| at.elapsed() < LINK_KEPT).map(|(_, link)| link.clone())
+    }
+
+    /// Tells plays_to whether the file behind [link] played, without holding anyone up. While it doesn't
+    /// answer, plays are kept (until the hub restarts) and go with the next one.
+    fn tell(self: &Arc<Self>, link: &str, worked: bool) {
+        let (Some(to), Some(hash)) = (&self.plays_to, hash_in(link)) else { return };
+        let to = format!("{}/played", to.as_str().trim_end_matches('/'));
+        let play = Play { hash, worked, at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true) };
+        let me = self.clone();
+        tokio::spawn(async move {
+            let mut plays = me.plays.lock().await;
+            plays.push(play);
+            let over = plays.len().saturating_sub(MOST_PLAYS);
+            plays.drain(..over);
+            let ask = me.http.post(to).timeout(Duration::from_secs(10)).json(&serde_json::json!({ "plays": *plays }));
+            let problem = match ask.send().await {
+                Ok(a) if a.status().is_success() => None,
+                Ok(a) => Some((format!("answered {}", a.status().as_u16()), a.status() == StatusCode::BAD_REQUEST)),
+                Err(e) => Some((e.without_url().to_string(), false)),
+            };
+            match problem {
+                None => {
+                    crate::event!("ondemand_played", "worked" => worked, "sent" => plays.len());
+                    plays.clear();
+                }
+                Some((error, refused)) => {
+                    if refused {
+                        plays.clear(); // it never will take these
+                    }
+                    crate::event!("ondemand_played_failed", "worked" => worked, "kept" => plays.len(), "error" => error);
+                }
+            }
+        });
     }
 }
 
@@ -258,15 +327,17 @@ pub async fn play(State(app): State<crate::App>, UrlPath(id): UrlPath<String>, r
     if let Err(r) = allowed(&app, &req) {
         return *r;
     }
-    let link = match app.ondemand.links.lock().unwrap().get(&id) {
-        Some((at, link)) if at.elapsed() < LINK_KEPT => link.clone(),
-        _ => return error(StatusCode::NOT_FOUND, "This version's link is too old: open the title again"),
+    let Some(link) = app.ondemand.link(&id) else {
+        return error(StatusCode::NOT_FOUND, "This version's link is too old: open the title again");
     };
     let answer = match app.ondemand.http.get(&link).send().await {
         Ok(a) => a,
         Err(e) => return failed("play", &id, e.without_url().to_string(), "Media Hub couldn't get this version"),
     };
     let status = answer.status();
+    if status == StatusCode::NOT_FOUND {
+        app.ondemand.tell(&link, false);
+    }
     let to = if status.is_redirection() {
         let location = answer.headers().get(header::LOCATION).and_then(|v| v.to_str().ok());
         location.and_then(|l| answer.url().join(l).ok()).map(String::from)
@@ -282,4 +353,16 @@ pub async fn play(State(app): State<crate::App>, UrlPath(id): UrlPath<String>, r
         }
         None => failed("play", &id, format!("answered {}", status.as_u16()), "This version can't be played right now"),
     }
+}
+
+/// POST /ondemand/played/{id}: the version is on the screen.
+pub async fn played(State(app): State<crate::App>, UrlPath(id): UrlPath<String>, req: Request) -> Response {
+    if let Err(r) = allowed(&app, &req) {
+        return *r;
+    }
+    let Some(link) = app.ondemand.link(&id) else {
+        return error(StatusCode::NOT_FOUND, "There's no such version");
+    };
+    app.ondemand.tell(&link, true);
+    StatusCode::NO_CONTENT.into_response()
 }
