@@ -637,8 +637,8 @@ fn attrs_of(e: &quick_xml::events::BytesStart) -> Vec<(String, String)> {
     e.attributes()
         .flatten()
         .map(|a| {
-            let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-            let v = a.unescape_value().map(|v| v.to_string()).unwrap_or_default();
+            let k = a.key.local_name().as_ref().to_string();
+            let v = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|v| v.to_string()).unwrap_or_default();
             (k, v)
         })
         .collect()
@@ -689,7 +689,9 @@ fn push_text(path: &[String], item: Option<&mut Item>, text: &str) {
 /// Reads a Newznab search answer (RSS); an <error code=… description=…/> answer is an error.
 pub fn parse_newznab(body: &[u8]) -> Result<Vec<Release>, String> {
     use quick_xml::events::Event;
-    let mut r = quick_xml::Reader::from_reader(body);
+    let body = String::from_utf8_lossy(body);
+    let mut r = quick_xml::Reader::from_str(&body);
+    r.config_mut().allow_dangling_amp = true; // a bare & in a title mustn't lose the whole answer
     let mut path: Vec<String> = Vec::new();
     let mut out = Vec::new();
     let mut item: Option<Item> = None;
@@ -699,7 +701,7 @@ pub fn parse_newznab(body: &[u8]) -> Result<Vec<Release>, String> {
         match ev {
             Event::Start(ref e) | Event::Empty(ref e) => {
                 let empty = matches!(ev, Event::Empty(_));
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).to_string();
+                let name = e.local_name().as_ref().to_string();
                 if !saw_root {
                     saw_root = true;
                     if name == "error" {
@@ -741,13 +743,15 @@ pub fn parse_newznab(body: &[u8]) -> Result<Vec<Release>, String> {
                 }
                 path.pop();
             }
-            Event::Text(ref t) => {
-                let text = t.unescape().map(|s| s.to_string()).unwrap_or_default();
-                push_text(&path, item.as_mut(), &text);
-            }
-            Event::CData(ref t) => {
-                let text = String::from_utf8_lossy(t.as_ref()).to_string();
-                push_text(&path, item.as_mut(), &text);
+            Event::Text(ref t) => push_text(&path, item.as_mut(), t.as_ref()),
+            Event::CData(ref t) => push_text(&path, item.as_mut(), t.as_ref()),
+            // &amp; and the like come on their own, not in the text around them (every link has some)
+            Event::GeneralRef(ref t) => {
+                if let Ok(Some(c)) = t.resolve_char_ref() {
+                    push_text(&path, item.as_mut(), c.encode_utf8(&mut [0; 4]));
+                } else if let Some(text) = quick_xml::escape::resolve_predefined_entity(t.as_ref()) {
+                    push_text(&path, item.as_mut(), text);
+                }
             }
             Event::Eof => break,
             _ => {}
@@ -874,4 +878,17 @@ pub fn safe_name(name: &str) -> String {
         name.truncate(cut);
     }
     name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn newznab_links_keep_their_ampersands() {
+        let body = br#"<rss><channel><item><title>A &amp; B &#233; & C</title><link>https://x.test/get?a=1&amp;b=2</link>
+            <attr name="size" value="7"/></item></channel></rss>"#;
+        let out = parse_newznab(body).unwrap();
+        assert_eq!((out[0].title.as_str(), out[0].link.as_str(), out[0].bytes), ("A & B é & C", "https://x.test/get?a=1&b=2", 7));
+    }
 }
