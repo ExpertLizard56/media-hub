@@ -1,6 +1,6 @@
 //! The music library: the files in music/ (any folders), read for their tags, listed for the Music app
 //! and served with ranges; waveform shapes (wave.rs) and small copies for phones (mobile.rs) made in
-//! the background; finding and getting albums (brainz.rs, matching.rs, fetch.rs).
+//! the background; finding and getting albums (brainz.rs, matching.rs, fetch.rs); removing songs (remove.rs).
 //!
 //! - GET /music/library.json: every track ({"tracks":[...]}), gzipped when asked; rescanned every 5 minutes.
 //! - GET /music/track/<id> (?quality=mobile for the small copy), /music/art/<id>, /music/wave/<id>.
@@ -9,6 +9,7 @@ pub mod brainz;
 pub mod fetch;
 pub mod matching;
 pub mod mobile;
+pub mod remove;
 pub mod tags;
 pub mod wave;
 

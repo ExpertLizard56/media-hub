@@ -91,6 +91,7 @@ pub fn router(app: App) -> Router {
         .route("/music/cover/{id}", get(music::brainz::serve_cover))
         .route("/music/fetch", post(music::fetch::serve_fetch))
         .route("/music/fetches", get(music::fetch::serve_fetches))
+        .route("/music/remove", post(music::remove::serve_remove))
         .route("/catalog/rows", get(catalog::serve_rows))
         .route("/catalog/movie/{id}", get(catalog::record::serve_movie_record))
         .route("/catalog/movies", get(catalog::record::serve_movie_records))

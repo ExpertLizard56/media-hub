@@ -23,7 +23,8 @@ themselves from the hub. Its source is
   channel. Nothing is transcoded.
 - **Serves a music library.** Every MP3, FLAC, WAV, M4A, AAC, OGG and Opus file you put in
   `/share/media-hub/music` becomes a library the Music app can browse and play, with covers, waveforms
-  for its progress bar and smaller copies for phones away from home.
+  for its progress bar and smaller copies for phones away from home. The app can also remove songs and
+  albums, which deletes their files here.
 - **Gets albums, if you want it to.** Optional: with your own TorBox and NZBgeek keys, the hub looks an
   album up on MusicBrainz, finds it on Usenet and puts it in the music folder, tagged.
 

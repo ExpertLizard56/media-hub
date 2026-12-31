@@ -375,6 +375,16 @@ impl Fetcher {
                 logf!("fetch: cover.jpg: {e}");
             }
         }
+        // Got again after some of its songs were removed: only the missing ones go in, beside the rest.
+        if folder.is_dir() && album_of(&folder).as_deref() == Some(a.id.as_str()) {
+            let (from, to) = (work.clone(), folder.clone());
+            let added = tokio::task::spawn_blocking(move || fill_in(&from, &to))
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| format!("moving it into the library: {e}"))?;
+            let _ = tokio::fs::remove_dir_all(&work).await;
+            return self.finish(id, &fe, &c, usenet_id, &folder, added).await;
+        }
         // Into place. Something already there by that name is kept: this one gets " (2)".
         if let Some(parent) = folder.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -386,8 +396,14 @@ impl Fetcher {
             n += 1;
         }
         std::fs::rename(&work, &fin).map_err(|e| format!("moving it into the library: {e}"))?;
+        self.finish(id, &fe, &c, usenet_id, &fin, songs).await
+    }
+
+    /// The songs are in the library's folder `fin`: TorBox's copy goes, the fetch is done, and the
+    /// library is looked at again.
+    async fn finish(&self, id: &str, fe: &Fetch, c: &CopyRef, usenet_id: i64, fin: &Path, songs: usize) -> Result<(), String> {
         self.torbox_delete(usenet_id).await; // its slot back; the songs are here now
-        let rel = fin.strip_prefix(&self.library.dir).unwrap_or(&fin).to_string_lossy().to_string();
+        let rel = fin.strip_prefix(&self.library.dir).unwrap_or(fin).to_string_lossy().to_string();
         self.update(id, |x| {
             x.state = "done".into();
             x.progress = 1.0;
@@ -570,6 +586,19 @@ impl Fetcher {
                 continue;
             }
             s.fetches.insert(fe.id.clone(), fe);
+        }
+    }
+
+    /// Songs were removed from the library (remove.rs): the finished fetches that brought them are
+    /// forgotten, so their albums can be got again.
+    pub fn forget_removed(&self, places: &[String]) {
+        let before = self.state.lock().unwrap().fetches.len();
+        self.state.lock().unwrap().fetches.retain(|_, fe| {
+            let folder = format!("{}/", fe.folder.replace('\\', "/"));
+            fe.state != "done" || fe.folder.is_empty() || !places.iter().any(|p| p.starts_with(&folder))
+        });
+        if self.state.lock().unwrap().fetches.len() != before {
+            self.save();
         }
     }
 
@@ -855,6 +884,63 @@ fn has_audio(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// The MusicBrainz id of the album in a folder, from the album.json beside its songs.
+fn album_of(folder: &Path) -> Option<String> {
+    dirs_under(folder)
+        .iter()
+        .filter(|d| has_audio(d))
+        .find_map(|d| crate::hub::read_json::<AlbumInfo>(&d.join(super::ALBUM_FILE)))
+        .map(|a| a.id)
+        .filter(|id| !id.is_empty())
+}
+
+/// Every song under a folder: its place inside it, its disc, number and title.
+fn songs_in(folder: &Path) -> Vec<(PathBuf, i64, i64, String)> {
+    let mut out = Vec::new();
+    for dir in dirs_under(folder) {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let (path, Ok(info)) = (e.path(), e.metadata()) else { continue };
+            let Some(format) = super::format_of(&super::ext_of(&name)).filter(|_| info.is_file()) else { continue };
+            let Ok(place) = path.strip_prefix(folder).map(PathBuf::from) else { continue };
+            let rel = place.to_string_lossy().replace('\\', "/");
+            let t = super::describe_track(&path, &rel, "", format, info.len() as i64, None);
+            out.push((place, t.disc.max(1), t.track, super::fold_words(&t.title)));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Moves the songs `to` doesn't have from `from`, each to the same place inside it (with that
+/// folder's album.json and cover if it has none). How many were moved.
+fn fill_in(from: &Path, to: &Path) -> std::io::Result<usize> {
+    let have = songs_in(to);
+    let mut moved = 0;
+    for (place, disc, number, title) in songs_in(from) {
+        // Another copy of the album can spell a title its own way: the same number is the same song.
+        let here = |(_, d, n, t): &(PathBuf, i64, i64, String)| *d == disc && (*t == title || (number > 0 && *n == number));
+        if have.iter().any(here) || to.join(&place).exists() {
+            continue;
+        }
+        let (source, target) = (from.join(&place), to.join(&place));
+        if let (Some(source_dir), Some(target_dir)) = (source.parent(), target.parent()) {
+            std::fs::create_dir_all(target_dir)?;
+            for e in std::fs::read_dir(source_dir)?.flatten() {
+                let beside = target_dir.join(e.file_name());
+                let name = e.file_name().to_string_lossy().to_string();
+                if (name == super::ALBUM_FILE || cover_name(&name)) && !beside.exists() {
+                    std::fs::copy(e.path(), beside)?;
+                }
+            }
+        }
+        std::fs::rename(source, target)?;
+        moved += 1;
+    }
+    Ok(moved)
+}
+
 fn has_picture(dir: &Path) -> bool {
     std::fs::read_dir(dir)
         .map(|es| es.flatten().any(|e| e.file_type().is_ok_and(|t| !t.is_dir()) && cover_name(&e.file_name().to_string_lossy())))
@@ -890,5 +976,33 @@ mod tests {
             <attr name="size" value="7"/></item></channel></rss>"#;
         let out = parse_newznab(body).unwrap();
         assert_eq!((out[0].title.as_str(), out[0].link.as_str(), out[0].bytes), ("A & B é & C", "https://x.test/get?a=1&b=2", 7));
+    }
+
+    fn write(path: PathBuf, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn an_album_got_again_brings_only_its_missing_songs() {
+        let tmp = std::env::temp_dir().join(format!("media-hub-fill-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let (from, to) = (tmp.join("from"), tmp.join("to"));
+        for name in ["01 - One.mp3", "02 - Two.mp3", "03 - Three (Remastered).mp3"] {
+            write(from.join(name), "new");
+        }
+        write(from.join("cover.jpg"), "new");
+        write(to.join("01 - One.mp3"), "old");
+        write(to.join("03 - Three.mp3"), "old");
+        write(to.join(super::super::ALBUM_FILE), r#"{"id":"mb-1","title":"T","artist":"A"}"#);
+        assert_eq!(album_of(&to).as_deref(), Some("mb-1"));
+        assert_eq!(album_of(&from), None);
+        assert_eq!(fill_in(&from, &to).unwrap(), 1);
+        let mut names: Vec<String> =
+            std::fs::read_dir(&to).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        names.sort();
+        assert_eq!(names, ["01 - One.mp3", "02 - Two.mp3", "03 - Three.mp3", "album.json", "cover.jpg"]);
+        assert_eq!(std::fs::read_to_string(to.join("01 - One.mp3")).unwrap(), "old");
+        std::fs::remove_dir_all(&tmp).unwrap();
     }
 }

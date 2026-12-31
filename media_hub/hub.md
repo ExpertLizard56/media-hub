@@ -174,6 +174,12 @@ Endpoints the Music app calls:
 | `GET /music/cover/{id}` | an album's cover, 250 px |
 | `POST /music/fetch?id=&album=` | get that copy of that album |
 | `GET /music/fetches` | what's being got, and what was got in the last month |
+| `POST /music/remove` | JSON `{"ids":[…]}` (sent as `application/json`): deletes those songs for good; answers `{"removed":[…],"failed":n}` |
+
+Removing (`src/music/remove.rs`): the file, its small copy and its waveform go, and a folder too once only
+pictures and `album.json` are left in it (anything else keeps it). The finished fetch that brought it is
+forgotten, so the album can be got again. Any device that may use the music may remove it; logged as
+`music_removed`.
 
 ## Getting new music
 
@@ -206,6 +212,7 @@ cross-searched.
   checked: no audio at all, or fewer songs than the album's track list, fails that copy, and the next
   one is tried by itself. A good one gets `album.json` (and the cover if it had none) and is moved to
   `music/<Artist>/<Album (Year)>/`; the download is deleted from TorBox and the library rescanned.
+  If that folder already holds some of the same album (songs were removed), only the missing songs go in.
   Fetches are kept in `fetches.json` (with the NZB links, which hold the indexer key: they're never
   sent to the apps) and carry on after a restart. Keys are taken out of anything logged or shown.
 - TorBox's own search isn't used (its search API doesn't answer), and its cache didn't match NZBgeek
