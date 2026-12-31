@@ -2,7 +2,7 @@
 //! and served with ranges; waveform shapes (wave.rs) and small copies for phones (mobile.rs) made in
 //! the background; finding and getting albums (brainz.rs, matching.rs, fetch.rs); removing songs (remove.rs).
 //!
-//! - GET /music/library.json: every track ({"tracks":[...]}), gzipped when asked; rescanned every 5 minutes.
+//! - GET /music/library.json: every track ({"tracks":[...]}, and "removed", remove.rs), gzipped when asked; rescanned every 5 minutes.
 //! - GET /music/track/<id> (?quality=mobile for the small copy), /music/art/<id>, /music/wave/<id>.
 
 pub mod brainz;
@@ -141,6 +141,9 @@ pub struct Library {
     listing: RwLock<Listing>,
     /// Tracks whose small copy came out no smaller: not tried again until the hub restarts.
     not_worth_it: Mutex<HashSet<String>>,
+    /// Songs taken off albums that are still here (remove.rs), and the file they're kept in.
+    gone: Mutex<Vec<remove::RemovedSong>>,
+    gone_file: PathBuf,
 }
 
 impl Library {
@@ -153,6 +156,8 @@ impl Library {
             scanning: Mutex::new(()),
             listing: RwLock::new(Listing::default()),
             not_worth_it: Mutex::new(HashSet::new()),
+            gone: Mutex::new(crate::hub::read_json(&root.join(remove::REMOVED_FILE)).unwrap_or_default()),
+            gone_file: root.join(remove::REMOVED_FILE),
         });
         if let Err(e) = std::fs::create_dir_all(&l.dir) {
             logf!("music: {e}");
@@ -212,8 +217,11 @@ impl Library {
         #[derive(Serialize)]
         struct Body<'a> {
             tracks: &'a [Track],
+            #[serde(skip_serializing_if = "Vec::is_empty")]
+            removed: Vec<remove::RemovedSong>,
         }
-        let body = match serde_json::to_vec(&Body { tracks: &tracks }) {
+        let removed = self.removed_from(&tracks);
+        let body = match serde_json::to_vec(&Body { tracks: &tracks, removed }) {
             Ok(b) => b,
             Err(e) => {
                 logf!("music: {e}");

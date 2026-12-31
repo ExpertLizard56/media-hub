@@ -165,7 +165,7 @@ Endpoints the Music app calls:
 
 | Endpoint | What |
 | --- | --- |
-| `GET /music/library.json` | every track (id, title, artist, album artist, album, track, disc, year, length, format, bytes, hasArt, mobileBytes, wave, added); gzipped once per scan |
+| `GET /music/library.json` | every track (id, title, artist, album artist, album, track, disc, year, length, format, bytes, hasArt, mobileBytes, wave, added); gzipped once per scan. `removed`: songs taken off albums that are still here (id, title, artist, albumArtist, album, track, disc) |
 | `GET /music/track/{id}` | the file, with Range; `?quality=mobile` for its small copy |
 | `GET /music/art/{id}`, `GET /music/wave/{id}` | its cover; its waveform |
 | `GET /music/install` | the newest Music app, for a phone's first install |
@@ -179,7 +179,9 @@ Endpoints the Music app calls:
 Removing (`src/music/remove.rs`): the file, its small copy and its waveform go, and a folder too once only
 pictures and `album.json` are left in it (anything else keeps it). The finished fetch that brought it is
 forgotten, so the album can be got again. Any device that may use the music may remove it; logged as
-`music_removed`.
+`music_removed`. A song taken off an album that still has others is kept in `music-removed.json` and listed
+under `removed`, so the apps can show its place; it's forgotten when the song is back or the album's last
+song is removed.
 
 ## Getting new music
 
