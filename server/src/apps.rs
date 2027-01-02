@@ -198,7 +198,7 @@ pub async fn receive_diagnostics(State(app): State<crate::App>, req: Request) ->
         body
     };
     let name = header_str(&headers, "x-box-name");
-    let version = header_str(&headers, "x-box-version");
+    let version = header_str(&headers, "x-app-version");
     let dir = app.hub.paths.diagnostics().join(&id);
     let lock = app.boxes.lock(&id);
     let _held = lock.lock().await;
