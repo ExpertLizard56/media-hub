@@ -1,0 +1,28 @@
+[package]
+name = "media-core"
+version = "0.1.0"
+edition = "2024"
+description = "The TV and Music apps' shared core, one mode per app: TV's channel lists, guides and timeshift; Music's library. No screen code."
+publish = false
+
+[lib]
+name = "media_core"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+tv = ["dep:base64", "dep:regex-lite"]
+music = []
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+regex-lite = { version = "0.1", optional = true }
+serde_json = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.release]
+debug = 1
+strip = "debuginfo"
+lto = true
+codegen-units = 1

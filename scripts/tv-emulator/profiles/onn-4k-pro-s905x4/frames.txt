@@ -1,0 +1,4 @@
+frames_p50_ms 18.8
+frames_p90_ms 36.4
+frames_slow_pct 87
+frames_records 151

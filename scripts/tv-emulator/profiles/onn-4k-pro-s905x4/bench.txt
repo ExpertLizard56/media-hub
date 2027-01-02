@@ -1,0 +1,6 @@
+cpu_alloc_ms 77
+cpu_float_ms 122
+cpu_hash4_ms 150
+cpu_hash_ms 143
+cpu_memcopy_ms 178
+cpu_strings_ms 712

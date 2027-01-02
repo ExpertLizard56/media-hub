@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lint findings that are deliberate here, with why. Anything else lint reports is worth fixing. -->
+<lint>
+    <!-- A TV app: landscape only. -->
+    <issue id="LockedOrientationActivity" severity="ignore" />
+    <issue id="DiscouragedApi" severity="ignore" />
+    <!-- Android TV's launcher banner is 320x180 by definition. -->
+    <issue id="VectorRaster" severity="ignore" />
+    <!-- aapt2 only finds the adaptive icon under -v26, minSdk 26 or not (checked Sep 28). -->
+    <issue id="ObsoleteSdkInt" severity="ignore" />
+    <!-- Themed (monochrome) icons are a phone launcher feature; TV launchers show the banner. -->
+    <issue id="MonochromeLauncherIcon" severity="ignore" />
+    <!-- allowBackup="false" covers Android before 12; the rules file covers 12 on. -->
+    <issue id="DataExtractionRules" severity="ignore" />
+    <!-- Raising targetSdk changes platform behaviour: its own change, tested on the box. -->
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 launcher banner: dark tile with a play symbol. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF1B2A41" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFE8EEF6" android:pathData="M135,55 L135,125 L195,90 Z" />
+</vector>

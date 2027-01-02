@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TV boxes' app-list banner (320x180): the app's green with its notes, larger. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF1DB954" android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#FF121212"
+        android:pathData="M139,52 L187,43 L187,104 A13,11 0,1,1 178,93.5 L178,64 L148,70 L148,113 A13,11 0,1,1 139,102.5 Z" />
+</vector>

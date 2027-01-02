@@ -1,12 +1,20 @@
 # Media Hub
 
-A small self-hosted server (Rust, in Docker) that serves the Media Hub apps on your own network: live TV from an antenna,
-and a music library, with no cloud account in between. The apps are the
-[TV app and the Music app](https://github.com/ExpertLizard56/app-updates), which install and update
-themselves from the hub. Its source is
-[github.com/ExpertLizard56/media-hub](https://github.com/ExpertLizard56/media-hub).
+Live TV from an antenna and your own music library, on your own network, with no cloud account in between. A small
+server (Rust, in Docker) and two Android apps that use it, all in this repository:
 
-## What it does
+| Folder | What it is | Runs on |
+| --- | --- | --- |
+| `server/` | The Media Hub itself | Any 64-bit Linux machine at home, such as a Raspberry Pi |
+| `tv/` | TV app: live TV from an antenna (HDHomeRun) or online playlists, with a guide and pause, and On Demand from the hub | Android TV boxes, phones, tablets |
+| `music/` | Music app: the hub's music library, downloads, smart shuffle | Phones and tablets |
+| `shared/` | Code both apps are built on | |
+| `scripts/` | Building, publishing and testing the apps | |
+
+The finished apps are at [app-updates](https://github.com/ExpertLizard56/app-updates/releases), and update themselves from
+there. Each version's code is tagged here (`tv-<version>`, `music-<version>`), starting with the next versions.
+
+## What the hub does
 
 - **Pairs an app with an install code.** No hub is built into the apps: each device you own is paired
   with yours. The hub's page shows an address and an install code; the app's "Connect to a Media
@@ -31,14 +39,14 @@ themselves from the hub. Its source is
 Nothing leaves your network except what you ask for: MusicBrainz lookups, and the album fetches with
 your keys. The keys stay on the hub and are never sent to an app.
 
-## Installing
+## Installing the hub
 
 The hub runs in Docker on any 64-bit Linux machine on your home network (a Raspberry Pi is plenty).
 
-1. Build the binary from `media_hub/`: `cargo build --release` on the machine itself, or from another
+1. Build the binary from `server/`: `cargo build --release` on the machine itself, or from another
    computer `cargo zigbuild --release --target aarch64-unknown-linux-musl` (a Pi) or
    `x86_64-unknown-linux-musl` (a PC).
-2. Put the binary (named `media-hub`) beside `media_hub/Dockerfile` and build the image:
+2. Put the binary (named `media-hub`) beside `server/Dockerfile` and build the image:
    `docker build -t media-hub .`
 3. Run it on the host network (antenna discovery is a broadcast) with three folders:
 
@@ -105,9 +113,32 @@ The hub's page (`/admin/`) shows the install code, every device with its logs, a
 section. It answers only a reverse proxy on the same machine that has signed you in and names you in
 an `X-Remote-User-Id` header (Caddy with a login, for example), so nobody else on the network can open
 it. The apps use `/pair/<code>`, `/update/`, `/install`, `/music/...`, `/diagnostics`, `/share/...`
-and the `/antenna/...` relay; `media_hub/hub.md` lists them all.
+and the `/antenna/...` relay; `server/hub.md` lists them all.
+
+## Building the apps
+
+You need JDK 17 or later, the Android SDK and NDK, CMake, and Rust with the Android targets
+(`shared/core/rust.gradle.kts`). Put your SDK's folder in `local.properties` as `sdk.dir=...`, then:
+
+    ./gradlew :tv:assembleRelease :music:assembleRelease
+
+Without a signing key of your own the build uses the debug key, so it can't be installed over a published version.
+
+The libraries in `tv/src/main/jniLibs` are built from source by `tv/src/main/cpp/fel/build.sh` (Dolby Vision full
+enhancement layer player) and `tv/src/main/cpp/ffmpeg/build.sh` (FFmpeg n6.1.7, unchanged, without its GPL parts).
 
 ## Licence
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`, except for the parts below.
 
+The Dolby Vision player, everything in `tv/src/main/cpp/fel` and the two libraries built from it (`libfeljni.so` and
+`libdvfelplay.so`), is GPL version 3, see `tv/src/main/cpp/fel/LICENSE`. Its `dvfelplay` folder is from
+[silo-android](https://github.com/signde/silo-android) v0.3.0, which is GPL version 2 or later. The finished TV app
+has this player in it, so the app file as a whole is under GPL version 3. The Music app and the hub don't.
+
+Other parts by others keep their own licences:
+
+- libdovi, linked into the player: MIT (`tv/src/main/cpp/fel/LIBDOVI-LICENSE`)
+- `tv/src/main/cpp/libmpeg2`: Android Open Source Project, Apache-2.0
+- `tv/src/main/cpp/ffmpeg/ffmpeg_jni.cc` and `androidx/media3/decoder/ffmpeg`: AndroidX Media3, Apache-2.0
+- FFmpeg, in `libffmpegJNI.so`: LGPL-2.1-or-later

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pair of eighth notes, inside the adaptive icon's safe zone (the middle 66 of 108). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF121212"
+        android:pathData="M46,36 L72,31 L72,64 A7,6 0,1,1 67,58.3 L67,43 L51,46 L51,69 A7,6 0,1,1 46,63.3 Z" />
+</vector>

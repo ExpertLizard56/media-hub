@@ -1,0 +1,4 @@
+home com.gathin.tvhome/.MainActivity
+accessibility com.gathin.tvhome/.InputKeyService:com.gathin.tvhome/.HomeKeyService
+screensaver com.gathin.tvhome/.ClockDream
+animation 1.0 1.0 null

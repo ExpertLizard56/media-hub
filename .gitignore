@@ -1,1 +1,32 @@
-media_hub/target/
+# Built
+server/target/
+target/
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+
+# This machine's settings, keys and addresses: never in git
+local.properties
+keystore.properties
+secrets.properties
+.env
+*.jks
+*.keystore
+scripts/tv-emulator/local.conf
+scripts/tv-emulator/profiles/*/box.local
+
+# Test recordings and the emulators' last results
+scripts/tv-emulator/clips/
+scripts/tv-emulator/profiles/*/emu-*.txt
+
+# Editors and systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

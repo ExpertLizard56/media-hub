@@ -1,0 +1,15 @@
+ch16.2.ts decode_codec video/avc c2.amlogic.avc.decoder
+ch16.2.ts_decode_first_frame_ms 78
+ch16.2.ts_decode_fps 124
+ch16.2.ts_decode_frames 852
+ch16.2.ts_decode_open_ms 57
+ch41.1.ts decode_codec video/mpeg2 c2.amlogic.mpeg2.decoder
+ch41.1.ts_decode_first_frame_ms 70
+ch41.1.ts_decode_fps 176
+ch41.1.ts_decode_frames 884
+ch41.1.ts_decode_open_ms 51
+ch41.3.ts decode_codec video/mpeg2 c2.amlogic.mpeg2.decoder
+ch41.3.ts_decode_first_frame_ms 70
+ch41.3.ts_decode_fps 120
+ch41.3.ts_decode_frames 846
+ch41.3.ts_decode_open_ms 52

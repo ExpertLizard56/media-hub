@@ -1,0 +1,12 @@
+com.android.printspooler
+com.android.tv.feedbackconsent
+com.droidlogic.launcher.provider
+com.google.android.apps.tv.dreamx
+com.google.android.feedback
+com.google.android.marvin.talkback
+com.google.android.play.games
+com.google.android.syncadapters.calendar
+com.google.android.youtube.tv
+com.google.android.youtube.tvmusic
+com.netflix.ninja
+com.netflix.tokenmanager
