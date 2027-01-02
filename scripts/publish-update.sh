@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 # Publish the current code as an update: build it and put the APK and update.json in the app's
-# public GitHub release (ExpertLizard56/app-updates, tag "tv" or "music"; the app's files only), which
-# every device checks (shared/hubclient/.../update/Updater.kt).
+# release here on GitHub (tag "tv" or "music"), which every device checks (shared/hubclient/.../update/Updater.kt).
 # The commit it was built from is tagged here as tv-<version> or music-<version>, so its exact code can be found.
-# The boxes' update page (ExpertLizard56/streambox-updates) gets a copy of the APK, for StreamBox Keeper to install.
+# StreamBox Keeper, on TV boxes, installs it from the same release.
 # There is one build for everyone: no hub is built in, so each device pairs with a hub of its own (shared
 # HubSettings) or has one saved already.
 # The build is signed with the permanent key; publish only committed code, since the version comes from the commit count.
 #
 # Usage: scripts/publish-update.sh [music]   (the TV app unless "music")
 # Needs the GitHub CLI signed in (gh auth status).
-REPO=ExpertLizard56/app-updates
-BOXES="$(cd "$(dirname "$0")/../../.." && pwd)/TV Boxes/StreamBox Updates/scripts/publish.sh"
-[ -f "$BOXES" ] || { echo "Missing $BOXES: not publishing." >&2; exit 1; }
-# Devices on this build look only there for updates: publishing before it exists would leave them with none.
-gh repo view "$REPO" >/dev/null 2>&1 || { echo "GitHub repo $REPO doesn't exist (or gh isn't signed in): not publishing." >&2; exit 1; }
+REPO=ExpertLizard56/media-hub
+gh repo view "$REPO" >/dev/null 2>&1 || { echo "Can't reach $REPO (is gh signed in?): not publishing." >&2; exit 1; }
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -60,11 +56,10 @@ OUT=$(mktemp -d)
 cp "$APK" "$OUT/$NAME_PREFIX-$CODE.apk"
 printf '{"versionCode": %s, "versionName": "%s", "apk": "%s-%s.apk", "sha256": "%s"}\n' "$CODE" "$NAME" "$NAME_PREFIX" "$CODE" "$SHA" > "$OUT/update.json"
 gh release view "$NAME_PREFIX" --repo "$REPO" >/dev/null 2>&1 ||
-    gh release create "$NAME_PREFIX" --repo "$REPO" --title "${MODULE^} app" --notes "The ${MODULE^} app's newest version. The app updates itself from here. Its code: https://github.com/ExpertLizard56/media-hub, tagged $NAME_PREFIX-<version>"
+    gh release create "$NAME_PREFIX" --repo "$REPO" --title "${MODULE^} app" --notes "The ${MODULE^} app's newest version. The app updates itself from here. Its code is tagged $NAME_PREFIX-<version>"
 gh release upload "$NAME_PREFIX" "$OUT/$NAME_PREFIX-$CODE.apk" --repo "$REPO" --clobber
 gh release upload "$NAME_PREFIX" "$OUT/update.json" --repo "$REPO" --clobber
 gh release view "$NAME_PREFIX" --repo "$REPO" --json assets -q '.assets[].name' | grep -E "^$NAME_PREFIX-[0-9]+\.apk$" |
     sort -t- -k2 -n | head -n -3 | while read -r old; do gh release delete-asset "$NAME_PREFIX" "$old" --repo "$REPO" --yes; done
 rm -rf "$OUT"
 echo "Published $NAME_PREFIX $NAME (versionCode $CODE) to GitHub ($REPO, release $NAME_PREFIX)"
-bash "$BOXES" "$MODULE" "$APK"

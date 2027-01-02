@@ -44,7 +44,7 @@ scripts/publish-update.sh [music]  # every device updates itself from GitHub (co
 ```
 
 - Publish a version only when asked. The script tags the commit (`tv-<version>`, `music-<version>`) and puts the finished
-  app in `ExpertLizard56/app-updates`, where installed apps look.
+  app in this repository's `tv` or `music` release, where installed apps and StreamBox Keeper look.
 - Version numbers are the commit count plus 400, so history here is never rewritten or squashed: a lower count would
   make versions that no device takes.
 - Both apps are signed with one permanent key. Android refuses updates signed with anything else.

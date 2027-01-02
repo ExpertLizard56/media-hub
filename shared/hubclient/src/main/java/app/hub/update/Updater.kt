@@ -274,6 +274,6 @@ class Updater(
 
     companion object {
         /** The public releases the apps update from: one per app, its files replaced at each publish. */
-        const val GITHUB = "https://github.com/ExpertLizard56/app-updates/releases/download"
+        const val GITHUB = "https://github.com/ExpertLizard56/media-hub/releases/download"
     }
 }

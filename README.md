@@ -11,7 +11,7 @@ server (Rust, in Docker) and two Android apps that use it, all in this repositor
 | `shared/` | Code both apps are built on | |
 | `scripts/` | Building, publishing and testing the apps | |
 
-The finished apps are at [app-updates](https://github.com/ExpertLizard56/app-updates/releases), and update themselves from
+The finished apps are in the [releases](https://github.com/ExpertLizard56/media-hub/releases) here, and update themselves from
 there. Each version's code is tagged here (`tv-<version>`, `music-<version>`), starting with the next versions.
 
 ## What the hub does

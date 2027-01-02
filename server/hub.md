@@ -65,7 +65,7 @@ media-hub-rs:<git sha> .`, put that tag in the compose file and `docker compose 
 - Test devices: `updates/developers.json` on the hub (`["id", …]`, the device's folder name in `diagnostics/`, one per app) lists devices that look every 30 s while the app is open and put a new version in at once (`AppUpkeep`).
 - An app put on with adb can't update itself without asking (Android names no installer): reinstall it once as its own, `adb install -r -i app.tv <apk>` (`-i app.music` for Music). After that it's silent.
 - A new box's first install: in the Downloader app, `<the hub machine's name>:8765` on the home network (always the newest APK). A name rather than an address, so the app stays findable when the address changes.
-- `scripts/publish-update.sh` builds the committed code and publishes it to the app's GitHub release (`ExpertLizard56/app-updates`), which is where apps update from. `/update/` serves what's in `updates/`, for devices that look there.
+- `scripts/publish-update.sh` builds the committed code and publishes it to the app's GitHub release (`tv` or `music`, in `ExpertLizard56/media-hub`), which is where apps update from. `/update/` serves what's in `updates/`, for devices that look there.
 - The version is the commit count, so publish committed code only.
 - `scripts/install.sh` installs as the app (`-i app.tv`), so the box stays able to update itself.
 - Every build is signed with the permanent key named in local.properties. Android refuses an update signed with any other key, so losing it means reinstalling on every box by hand. Keep a backup.
